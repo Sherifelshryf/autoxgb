@@ -846,6 +846,7 @@ def explain(
     """
     from autoxgb import AutoXGBTrainer
     from autoxgb.explainability.shap_analyzer import SHAPAnalyzer
+    from autoxgb.governance.errors import GovernanceError
     from autoxgb.workspace import scoring_guard_for_file
 
     console.print(Panel.fit("[bold cyan]Model Explainability (SHAP Analysis)[/bold cyan]"))
@@ -866,11 +867,11 @@ def explain(
     console.print("\n[yellow]⚙[/yellow]  Loading data...")
     try:
         df = _load_dataframe(data_path)
-        if df is None:
-            console.print("[red]✗[/red] Unsupported file format")
-            raise typer.Exit(code=1)
     except Exception as e:
         console.print(f"[red]✗[/red] Error loading data: {e}")
+        raise typer.Exit(code=1)
+    if df is None:
+        console.print(f"[red]✗[/red] Unsupported file format: {data_path.suffix}")
         raise typer.Exit(code=1)
 
     console.print(f"[green]✓[/green] Loaded {len(df)} rows")
@@ -884,12 +885,20 @@ def explain(
         raise typer.Exit(code=1)
 
     console.print("[green]✓[/green] Model loaded")
-    record = scoring_guard_for_file(model_path, df, labelled=False, source="explain")
+    try:
+        record = scoring_guard_for_file(model_path, df, labelled=False, source="explain")
+    except GovernanceError as e:
+        console.print(f"[red]✗[/red] {e.message}")
+        raise typer.Exit(code=1)
 
     # Preprocess data
     console.print("\n[yellow]⚙[/yellow]  Preprocessing data...")
     assert trainer.preprocessor is not None  # restored by AutoXGBTrainer.load()
-    X_encoded = trainer.preprocessor.transform(df)
+    try:
+        X_encoded = trainer.preprocessor.transform(df)
+    except ValueError as e:
+        console.print(f"[red]✗[/red] Error preparing data: {e}")
+        raise typer.Exit(code=1)
 
     # Sample if needed
     if len(X_encoded) > n_samples:

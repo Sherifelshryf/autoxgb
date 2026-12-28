@@ -197,6 +197,37 @@ def test_cli_applies_the_seal_to_workspace_models(setup, tmp_path):
     assert exp.ledger.verify() == []
 
 
+def test_cli_explain_reports_a_governance_error(setup, tmp_path):
+    exp = setup["exp"]
+    pkl = setup["ws"].models_dir / setup["governed"] / "model.pkl"
+    (exp.dir / "experiment.json").unlink()
+
+    result = CliRunner().invoke(
+        app, ["explain", str(pkl), str(setup["later"]), "--output", str(tmp_path / "shap")]
+    )
+
+    assert result.exit_code == 1, result.output
+    assert "Unknown experiment" in result.output
+    assert isinstance(result.exception, SystemExit)
+
+
+def test_cli_explain_reports_a_refused_holdout(setup, tmp_path, monkeypatch):
+    # The guard lets ``explain`` read sealed rows today, so the refusal is simulated.
+    def refuse(*args, **kwargs):
+        raise HoldoutSealedError("45 of the rows are in its sealed out-of-time holdout")
+
+    monkeypatch.setattr("autoxgb.workspace.scoring_guard_for_file", refuse)
+    pkl = setup["ws"].models_dir / setup["governed"] / "model.pkl"
+
+    result = CliRunner().invoke(
+        app, ["explain", str(pkl), str(setup["tail_sealed"]), "--output", str(tmp_path / "shap")]
+    )
+
+    assert result.exit_code == 1, result.output
+    assert "45 of the rows are in its sealed out-of-time holdout" in result.output
+    assert isinstance(result.exception, SystemExit)
+
+
 def test_benchmark_refuses_sealed_training_rows(setup):
     ws, exp, model = setup["ws"], setup["exp"], setup["governed"]
     before = _events(exp)

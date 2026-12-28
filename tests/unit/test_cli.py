@@ -228,6 +228,43 @@ def test_explain_rejects_non_positive_n_samples(tmp_path, n_samples):
     assert result.exit_code == 2
 
 
+def test_explain_rejects_unsupported_file_type(tmp_path):
+    model = tmp_path / "model.pkl"
+    data = tmp_path / "data.txt"
+    model.write_bytes(b"")
+    data.write_text("x,y\n1,2\n")
+
+    result = runner.invoke(app, ["explain", str(model), str(data)])
+
+    assert result.exit_code == 1, result.output
+    assert "Unsupported file format: .txt" in result.output
+    assert "Error loading data" not in result.output
+
+
+def test_explain_reports_missing_model_columns(tmp_path, monkeypatch):
+    import pandas as pd
+
+    from autoxgb import AutoXGBTrainer
+
+    monkeypatch.delenv("AUTOXGB_MODEL_SIGNING_KEY", raising=False)
+    frame = pd.DataFrame({"income": range(60), "age": [i % 7 for i in range(60)]})
+    trainer = AutoXGBTrainer(task="classification", n_trials=1, n_jobs=1)
+    trainer.fit(frame, pd.Series([i % 2 for i in range(60)], name="target"))
+    model = tmp_path / "model.pkl"
+    trainer.save(model)
+    data = tmp_path / "data.csv"
+    frame.drop(columns=["age"]).to_csv(data, index=False)
+
+    result = runner.invoke(
+        app, ["explain", str(model), str(data), "--output", str(tmp_path / "explanations")]
+    )
+
+    assert result.exit_code == 1, result.output
+    assert "Error preparing data: Missing model inputs: ['age']" in result.output
+    assert isinstance(result.exception, SystemExit)
+    assert not (tmp_path / "explanations").exists()
+
+
 @pytest.mark.parametrize(
     "flag,value",
     [("--horizon", 0), ("--horizon", -1), ("--steps", 0), ("--steps", -3)],
