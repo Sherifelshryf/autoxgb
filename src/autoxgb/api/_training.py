@@ -8,11 +8,10 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 from typing import Any, Dict
 
-import pandas as pd
-
 from autoxgb import AutoXGBTrainer
 from autoxgb._jobs import Worker
 from autoxgb._model_files import SIDECARS
+from autoxgb._studio_data import read_dataset
 
 
 def train_experiment(job: Worker) -> None:
@@ -50,7 +49,7 @@ def train_experiment(job: Worker) -> None:
 
     # Load data
     filepath = data_path / dataset_path
-    df = pd.read_csv(filepath) if filepath.suffix == ".csv" else pd.read_parquet(filepath)
+    df = read_dataset(filepath)
 
     update_progress(10, "Preparing features...")
 

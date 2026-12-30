@@ -114,7 +114,7 @@
             <div>
               <label class="block text-sm font-medium mb-2">File</label>
               <UploadZone
-                accept=".csv,.parquet"
+                accept=".csv,.parquet,.pq"
                 :maxSizeMB="100"
                 @file-selected="handleFileSelected"
               />
