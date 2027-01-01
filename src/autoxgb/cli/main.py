@@ -698,7 +698,7 @@ def validate(
     evaluator = ModelEvaluator(
         task="classification" if trainer.task == "classification" else "regression"
     )
-    metrics = evaluator.evaluate(y.values, predictions, probabilities)
+    metrics = evaluator.evaluate(y.values, predictions, probabilities, labels=trainer.classes_)
     if probabilities is not None and probabilities.shape[1] == 2:
         from autoxgb.validation.evaluator import alert_budget_metrics
 
