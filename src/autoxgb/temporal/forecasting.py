@@ -11,6 +11,8 @@ from xgboost import XGBRegressor
 
 from autoxgb.temporal.features import AutoTemporalFeatures
 
+_FREQ_MAP = {"D": "D", "H": "h", "T": "min", "M": "MS", "W": "W", "Q": "QS", "Y": "YS"}
+
 
 class TemporalForecaster:
     """Multi-horizon forecasting with prediction intervals.
@@ -49,6 +51,13 @@ class TemporalForecaster:
             or n_estimators < 1
         ):
             raise ValueError(f"n_estimators must be an integer >= 1, got {n_estimators!r}")
+        try:
+            to_offset(_FREQ_MAP.get(frequency, frequency))
+        except (ValueError, TypeError):
+            raise ValueError(
+                "frequency must be a pandas frequency alias such as "
+                f"D, H, W or M, got {frequency!r}"
+            ) from None
         self.horizon = horizon
         self.frequency = frequency
         self.use_exog = use_exog
@@ -300,14 +309,13 @@ class TemporalForecaster:
         The frequency is inferred from the most recent observations (so weekly
         data dated on Fridays stays on Fridays); `self.frequency` is the fallback.
         """
-        freq_map = {"D": "D", "H": "h", "T": "min", "M": "MS", "W": "W", "Q": "QS", "Y": "YS"}
         inferred = None
         if len(history) >= 3:
             try:
                 inferred = pd.infer_freq(pd.DatetimeIndex(history.iloc[-10:]))
             except (TypeError, ValueError):
                 inferred = None
-        offset = to_offset(inferred or freq_map.get(self.frequency, self.frequency))
+        offset = to_offset(inferred or _FREQ_MAP.get(self.frequency, self.frequency))
         last_timestamp = history.max()
         return pd.date_range(start=last_timestamp + offset, periods=steps, freq=offset)
 
