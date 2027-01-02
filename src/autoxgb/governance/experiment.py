@@ -280,6 +280,13 @@ class GovernedExperiment:
                     "availability is for features, not the target or time column",
                     code="INVALID_ARGUMENT",
                 )
+        id_columns = list(id_columns or [])
+        for id_column in id_columns:
+            if id_column is not None and id_column in (target, time_column):
+                raise GovernanceError(
+                    f"id_columns must differ from the target and time column: {id_column!r}",
+                    code="INVALID_ARGUMENT",
+                )
         for column in [
             target,
             time_column,
